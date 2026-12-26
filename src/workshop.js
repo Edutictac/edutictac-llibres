@@ -189,10 +189,15 @@ export function createWorkshop(view) {
     await persist();
   }
   async function openStored(value) {
+    // Books imported by an earlier version have not been cleaned yet.
+    const pending = value.template === "import" && !value.inspected;
+    const bytes = pending
+      ? await inspectBook(value.bytes, 100 * 1024 * 1024)
+      : value.bytes;
     book = null;
     await mount();
-    book = value;
-    selected = await editor.open(value.bytes);
+    book = pending ? { ...value, inspected: true } : value;
+    selected = await editor.open(bytes);
     state.newComicLayout = editor.comicInfo().defaultLayout;
     state.title = editor.title();
     refreshPages();
@@ -208,6 +213,7 @@ export function createWorkshop(view) {
       id: uid(),
       language: state.locale,
       template: "import",
+      inspected: true,
       title: file.name,
       createdAt: Date.now(),
     };

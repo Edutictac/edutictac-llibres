@@ -2745,7 +2745,11 @@ function Za(t) {
 		].includes(r) ? r : 2, p = await l.create(e, t, n.locale, n.newComicLayout), n.title = e, S(), await w();
 	}
 	async function T(e) {
-		u = null, await C(), u = e, p = await l.open(e.bytes), n.newComicLayout = l.comicInfo().defaultLayout, n.title = l.title(), S(), m = !1, n.statusKey = "saved";
+		let t = e.template === "import" && !e.inspected, r = t ? await o(e.bytes, 104857600) : e.bytes;
+		u = null, await C(), u = t ? {
+			...e,
+			inspected: !0
+		} : e, p = await l.open(r), n.newComicLayout = l.comicInfo().defaultLayout, n.title = l.title(), S(), m = !1, n.statusKey = "saved";
 	}
 	async function E(e) {
 		if (!e) return;
@@ -2754,6 +2758,7 @@ function Za(t) {
 			id: i(),
 			language: n.locale,
 			template: "import",
+			inspected: !0,
 			title: e.name,
 			createdAt: Date.now()
 		}, p = await l.open(t), n.newComicLayout = l.comicInfo().defaultLayout, n.title = l.title(), S(), await w();

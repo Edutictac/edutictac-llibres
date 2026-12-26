@@ -118,8 +118,8 @@ function cleanBook(doc) {
   return new XMLSerializer().serializeToString(doc);
 }
 
-export async function inspectBook(bytes) {
-  if (bytes.byteLength > 25 * 1024 * 1024) throw new Error("invalid");
+export async function inspectBook(bytes, limit = 25 * 1024 * 1024) {
+  if (bytes.byteLength > limit) throw new Error("invalid");
   // Check central-directory sizes before inflating; reject ZIP64 and symlinks.
   const view = new DataView(bytes);
   let end = -1;

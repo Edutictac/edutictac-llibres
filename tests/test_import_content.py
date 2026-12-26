@@ -111,3 +111,40 @@ def test_imported_book_keeps_pages_pictures_and_credits(browser):
     assert sum(name.endswith('.png') and 'resources' in name for name in names) == 4
     assert sum(name.endswith('.rebost.txt') for name in names) == 4
     context.close()
+
+
+def stored(page, change):
+    return page.evaluate(f"""async (value) => {{
+        const {{ allBooks, saveBook }} = await import('/store.js');
+        const [book] = await allBooks();
+        {change}
+        await saveBook(book);
+    }}""", list(archive(BOOKS['frame-in-drawing']())))
+
+
+def test_book_stored_by_an_earlier_version_is_cleaned_when_opened(browser):
+    context, page = open_book(browser, content())
+    stored(page, 'delete book.inspected; book.bytes = Uint8Array.from(value).buffer;')
+    page.reload()
+    page.click('.book-open')
+    page.wait_for_timeout(300)
+    page.wait_for_function('document.getElementById("busy").hidden', timeout=90000)
+    page.wait_for_timeout(500)
+    assert page.evaluate('window.__unsafe') is None
+    context.close()
+
+
+def test_edited_book_stored_by_an_earlier_version_still_opens(browser):
+    context, page = open_book(browser, content())
+    pages = page.locator('#pages > *').count()
+    page.fill('#book-title', 'Un títol nou')
+    page.press('#book-title', 'Tab')
+    page.click('#save-book')
+    idle(page)
+    stored(page, 'delete book.inspected;')
+    page.reload()
+    page.click('.book-open')
+    idle(page)
+    expect(page.locator('#book-title')).to_have_value('Un títol nou')
+    assert page.locator('#pages > *').count() == pages
+    context.close()
