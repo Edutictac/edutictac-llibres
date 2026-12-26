@@ -21,6 +21,103 @@ function validateSVG(svg) {
   }
 }
 
+// eXe reads component types from XML attributes, decodes HTML entities a second
+// time and writes htmlView, svg, cssClass and footer as HTML. Checking the
+// received text is therefore not enough: keep only what an illustrated book uses.
+const ELEMENTS =
+  /^(?:ode[A-Za-z]*|userPreferences?|key|value|pageName|blockName|iconName|htmlView|jsonProperties)$/;
+const PROPERTIES = new Set([
+  "theme", "odeId", "odeVersionId", "exe_version", "exportSource",
+  "pp_title", "pp_subtitle", "pp_author", "pp_description", "pp_lang",
+  "pp_license", "pp_licenseUrl", "pp_theme", "pp_exelearning_version",
+  "pp_modified", "pp_addExeLink", "pp_addPagination", "pp_addSearchBox",
+  "pp_addAccessibilityToolbar", "pp_addMathJax", "pp_globalFont",
+  "titlePage", "titleNode", "visibility", "teacherOnly", "allowToggle",
+  "minimized", "cssClass",
+]);
+const SCENE = ["ideviceId", "version", "engine", "width", "height", "background", "fabric", "svg"];
+
+function cleanSVG(svg) {
+  if (!svg) return "";
+  // Read it as HTML, as the engine does, and write unambiguous XML.
+  const body = DOMPurify.sanitize(svg, {
+    RETURN_DOM: true,
+    USE_PROFILES: { svg: true, svgFilters: true },
+    ADD_TAGS: ["image"],
+    ADD_DATA_URI_TAGS: ["image"],
+    ADD_ATTR: ["href"],
+    FORBID_TAGS: ["a", "style"],
+    ALLOWED_URI_REGEXP: /^(?:asset:|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i,
+  });
+  const root = body.querySelector("svg");
+  if (!root) throw new Error("invalid");
+  return new XMLSerializer().serializeToString(root);
+}
+
+function cleanScene(data) {
+  const scene = {};
+  for (const key of SCENE) if (key in data) scene[key] = data[key];
+  if (!/^[\w#(),.% -]*$/.test(String(scene.background ?? "")))
+    throw new Error("invalid");
+  scene.svg = cleanSVG(scene.svg);
+  const json = JSON.stringify(scene);
+  // eXe turns this old escaped markup back into HTML while importing.
+  if (/&lt;div\b/i.test(json) && /exe-text/i.test(json)) throw new Error("invalid");
+  return { json, scene };
+}
+
+function cleanBook(doc) {
+  // The importer looks for the first match at any depth.
+  const inside = (node, name) => Array.from(node.getElementsByTagNameNS("*", name));
+  const write = (node, text) => {
+    // "]]>" cannot be inside one CDATA section.
+    const parts = text.replaceAll("]]>", "]]\0>").split("\0");
+    node.replaceChildren(...parts.map((part) => doc.createCDATASection(part)));
+  };
+  if (doc.documentElement.localName !== "ode") throw new Error("invalid");
+  for (const node of doc.querySelectorAll("*")) {
+    if (node.prefix || !ELEMENTS.test(node.localName)) throw new Error("invalid");
+    for (const { name } of Array.from(node.attributes))
+      if (name !== "xmlns") node.removeAttribute(name);
+    if (
+      (/^ode(?:Page|ParentPage|Block|Idevice)Id$/.test(node.localName) &&
+        !/^[\w-]*$/.test(node.textContent.trim())) ||
+      (node.localName === "iconName" && !/^[\w./: -]*$/.test(node.textContent))
+    )
+      throw new Error("invalid");
+  }
+  for (const property of doc.querySelectorAll("*")) {
+    if (!/Property$|^odeResource$|^userPreference$/.test(property.localName)) continue;
+    const keys = inside(property, "key").map((node) => node.textContent);
+    const values = inside(property, "value").map((node) => node.textContent).join(" ");
+    if (
+      keys.length !== 1 ||
+      !PROPERTIES.has(keys[0]) ||
+      (keys[0] === "cssClass" && !/^[\w -]*$/.test(values))
+    )
+      property.remove();
+  }
+  for (const component of inside(doc, "odeComponent"))
+    if (
+      inside(component, "odeIdeviceTypeName").length !== 1 ||
+      inside(component, "jsonProperties").length !== 1 ||
+      inside(component, "htmlView").length > 1
+    )
+      throw new Error("invalid");
+  for (const view of inside(doc, "htmlView")) write(view, "");
+  for (const node of inside(doc, "jsonProperties")) {
+    const { json, scene } = cleanScene(JSON.parse(node.textContent || "{}"));
+    write(node, json);
+    const view = inside(node.parentNode, "htmlView")[0];
+    if (view)
+      write(
+        view,
+        `<section class="slide-export"><div class="slide-export-fabric" style="max-width:${Number(scene.width)}px;aspect-ratio:${Number(scene.width)}/${Number(scene.height)}">${scene.svg}</div></section>`,
+      );
+  }
+  return new XMLSerializer().serializeToString(doc);
+}
+
 export async function inspectBook(bytes) {
   if (bytes.byteLength > 25 * 1024 * 1024) throw new Error("invalid");
   // Check central-directory sizes before inflating; reject ZIP64 and symlinks.
@@ -240,7 +337,7 @@ export async function inspectBook(bytes) {
     if (!valid) throw new Error("invalid");
   }
   return fflate.zipSync({
-    "content.xml": new TextEncoder().encode(xml),
+    "content.xml": new TextEncoder().encode(cleanBook(doc)),
     ...resources,
   }).buffer;
 }
