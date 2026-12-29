@@ -61,6 +61,7 @@ export function createWorkshop(view) {
       console.error("Llibres:", error);
       const known = [
         "invalid",
+        "bookBlocked",
         "imageError",
         "rebostSession",
         "rebostError",
@@ -191,9 +192,14 @@ export function createWorkshop(view) {
   async function openStored(value) {
     // Books imported by an earlier version have not been cleaned yet.
     const pending = value.template === "import" && !value.inspected;
-    const bytes = pending
-      ? await inspectBook(value.bytes, 100 * 1024 * 1024)
-      : value.bytes;
+    let bytes = value.bytes;
+    if (pending)
+      try {
+        bytes = await inspectBook(bytes, 100 * 1024 * 1024);
+      } catch {
+        // The stored original is untouched: the shelf offers it as a download.
+        throw new Error("bookBlocked");
+      }
     book = null;
     await mount();
     book = pending ? { ...value, inspected: true } : value;
@@ -292,9 +298,12 @@ export function createWorkshop(view) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
-  const filename = (extension) =>
-    (book.title || "llibre").replace(/[^\p{L}\p{N} _-]/gu, "").slice(0, 70) +
+  const filename = (extension, title = book.title) =>
+    (title || "llibre").replace(/[^\p{L}\p{N} _-]/gu, "").slice(0, 70) +
     extension;
+  function downloadOriginal(value) {
+    download(value.bytes, filename("-original.elpx", value.title));
+  }
   async function downloadBook() {
     await persist();
     download(book.bytes, filename(".elpx"), "application/zip");
@@ -400,6 +409,7 @@ export function createWorkshop(view) {
     dispose,
     create,
     openStored,
+    downloadOriginal,
     importFile,
     renameTitle,
     persist,

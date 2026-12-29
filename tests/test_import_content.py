@@ -148,3 +148,29 @@ def test_edited_book_stored_by_an_earlier_version_still_opens(browser):
     expect(page.locator('#book-title')).to_have_value('Un títol nou')
     assert page.locator('#pages > *').count() == pages
     context.close()
+
+
+def test_refused_stored_book_can_be_recovered_without_opening_it(browser):
+    context, page = open_book(browser, content())
+    original = archive(BOOKS['nested-type']())
+    page.evaluate("""async (value) => {
+        const { allBooks, saveBook } = await import('/store.js');
+        const [book] = await allBooks();
+        delete book.inspected;
+        book.bytes = Uint8Array.from(value).buffer;
+        await saveBook(book);
+    }""", list(original))
+    page.goto(BASE + '?lang=va')
+    expect(page.locator('.download-original')).to_have_count(0)
+    page.click('.book-open')
+    expect(page.locator('.book-blocked')).to_be_visible(timeout=30000)
+    expect(page.locator('#notice')).to_contain_text('Continua guardat')
+    expect(page.locator('#workspace')).to_be_hidden()
+    with page.expect_download() as download:
+        page.click('.download-original')
+    assert download.value.suggested_filename == 'La granota i la idea brillant-original.elpx'
+    assert Path(download.value.path()).read_bytes() == original
+    assert page.evaluate('window.__unsafe') is None
+    page.reload()
+    expect(page.locator('.book-open')).to_have_count(1)
+    context.close()

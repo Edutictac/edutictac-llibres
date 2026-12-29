@@ -2667,6 +2667,7 @@ function Za(t) {
 			} catch (e) {
 				return console.error("Llibres:", e), v(_([
 					"invalid",
+					"bookBlocked",
 					"imageError",
 					"rebostSession",
 					"rebostError",
@@ -2717,7 +2718,7 @@ function Za(t) {
 		let i = document.createElement("iframe");
 		i.id = "engine", i.title = _("edit"), i.src = "/engine/index.html", t.host().replaceChildren(i), l = new e(i), l.comicSelectionChanged = () => {
 			n.bubbleSelected = !!l.selectedBubble();
-		}, await l.ready(), l.changed = x, l.connectImagePicker(ce);
+		}, await l.ready(), l.changed = x, l.connectImagePicker(le);
 	}
 	async function w(e = !0) {
 		if (!u) return;
@@ -2745,7 +2746,12 @@ function Za(t) {
 		].includes(r) ? r : 2, p = await l.create(e, t, n.locale, n.newComicLayout), n.title = e, S(), await w();
 	}
 	async function T(e) {
-		let t = e.template === "import" && !e.inspected, r = t ? await o(e.bytes, 104857600) : e.bytes;
+		let t = e.template === "import" && !e.inspected, r = e.bytes;
+		if (t) try {
+			r = await o(r, 104857600);
+		} catch {
+			throw Error("bookBlocked");
+		}
 		u = null, await C(), u = t ? {
 			...e,
 			inspected: !0
@@ -2768,7 +2774,7 @@ function Za(t) {
 		e && (l.title(e), u.title = e, x());
 	}
 	async function O() {
-		await w(!1), u = null, m = !1, n.active = !1, ve(), t.host().replaceChildren(), await t.refreshShelf();
+		await w(!1), u = null, m = !1, n.active = !1, ye(), t.host().replaceChildren(), await t.refreshShelf();
 	}
 	async function k(e = p) {
 		await l.select(e), p = e, S();
@@ -2798,56 +2804,59 @@ function Za(t) {
 		let r = URL.createObjectURL(new Blob([e], { type: n })), i = document.createElement("a");
 		i.href = r, i.download = t, i.click(), setTimeout(() => URL.revokeObjectURL(r), 3e4);
 	}
-	let ie = (e) => (u.title || "llibre").replace(/[^\p{L}\p{N} _-]/gu, "").slice(0, 70) + e;
-	async function ae() {
+	let ie = (e, t = u.title) => (t || "llibre").replace(/[^\p{L}\p{N} _-]/gu, "").slice(0, 70) + e;
+	function ae(e) {
+		re(e.bytes, ie("-original.elpx", e.title));
+	}
+	async function oe() {
 		await w(), re(u.bytes, ie(".elpx"), "application/zip"), v(_("downloaded"));
 	}
-	async function oe(e, t) {
+	async function P(e, t) {
 		let n = await l.export(e);
 		re(n.bytes, ie(t), n.mimeType);
 	}
-	async function P() {
+	async function se() {
 		await w(!1), t.read(u.title, await l.slides());
 	}
-	function se() {
+	function ce() {
 		n.busy ? g = !0 : y(() => k());
 	}
-	function ce() {
+	function le() {
 		!n.busy && u && (n.rebostEnabled ? t.pick() : t.deviceImage());
 	}
-	let le = () => ({
+	let F = () => ({
 		bookId: u?.id,
 		pageId: p,
 		editor: l
-	}), F = (e) => e.bookId === u?.id && e.pageId === p && e.editor === l;
-	async function ue(e, t) {
+	}), ue = (e) => e.bookId === u?.id && e.pageId === p && e.editor === l;
+	async function de(e, t) {
 		e && (await l.image(e, t), t && await l.select(p), S());
 	}
-	function de(e = n.comicPanelIndex) {
+	function fe(e = n.comicPanelIndex) {
 		n.comicPanelIndex = Math.min(Math.max(0, Number(e) || 0), Math.max(0, n.comicPanels - 1)), l.comicPanelIndex = n.comicPanelIndex;
 	}
-	function fe() {
+	function pe() {
 		return l.bubbleDraft();
 	}
-	async function pe(e) {
+	async function me(e) {
 		await l.writeBubble(e), x(), v("");
 	}
-	async function me() {
+	async function he() {
 		return await w(!1), {
 			id: u.id,
 			title: u.title,
 			cover: await s((await l.slides())[0].svg)
 		};
 	}
-	let he = (e) => c(l, u, {
+	let ge = (e) => c(l, u, {
 		...e,
 		language: u.language || n.locale
 	});
-	function ge(e) {
+	function _e(e) {
 		m && (e.preventDefault(), e.returnValue = "");
 	}
-	async function _e() {
-		b(n.locale), window.addEventListener("pageshow", ve), window.addEventListener("focus", ve), window.addEventListener("beforeunload", ge);
+	async function ve() {
+		b(n.locale), window.addEventListener("pageshow", ye), window.addEventListener("focus", ye), window.addEventListener("beforeunload", _e);
 		for (let [e, t] of [["publication", "publicationEnabled"], ["rebost", "rebostEnabled"]]) fetch("/" + e + "-status", { cache: "no-store" }).then(async (r) => {
 			if (r.ok) {
 				let i = (await r.json()).enabled;
@@ -2860,11 +2869,11 @@ function Za(t) {
 			v(_("storageError"), !0);
 		}
 	}
-	function ve() {
+	function ye() {
 		n.active || b(d(!0));
 	}
-	function ye() {
-		window.removeEventListener("pageshow", ve), window.removeEventListener("focus", ve), clearTimeout(h), window.removeEventListener("beforeunload", ge);
+	function be() {
+		window.removeEventListener("pageshow", ye), window.removeEventListener("focus", ye), clearTimeout(h), window.removeEventListener("beforeunload", _e);
 	}
 	return {
 		state: n,
@@ -2872,10 +2881,11 @@ function Za(t) {
 		notice: v,
 		action: y,
 		language: b,
-		start: _e,
-		dispose: ye,
+		start: ve,
+		dispose: be,
 		create: ee,
 		openStored: T,
+		downloadOriginal: ae,
 		importFile: E,
 		renameTitle: D,
 		persist: w,
@@ -2887,30 +2897,38 @@ function Za(t) {
 		deletePage: M,
 		drawing: N,
 		advanced: ne,
-		downloadBook: ae,
-		exportBook: oe,
-		read: P,
-		pickImage: ce,
-		image: ue,
-		chooseComicPanel: de,
-		bubbleDraft: fe,
-		writeBubble: pe,
-		context: le,
-		matches: F,
-		publicationData: me,
-		packageBook: he,
-		resume: se
+		downloadBook: oe,
+		exportBook: P,
+		read: se,
+		pickImage: le,
+		image: de,
+		chooseComicPanel: fe,
+		bubbleDraft: pe,
+		writeBubble: me,
+		context: F,
+		matches: ue,
+		publicationData: he,
+		packageBook: ge,
+		resume: ce
 	};
 }
 // src/shelf/BookCard.vue
-var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-label"], to = {
+var Qa = { class: "book-card" }, $a = ["disabled"], eo = {
+	key: 0,
+	class: "book-blocked"
+}, to = ["disabled", "aria-label"], no = ["disabled", "aria-label"], ro = {
 	__name: "BookCard",
 	props: {
 		book: Object,
 		locale: String,
-		busy: Boolean
+		busy: Boolean,
+		blocked: Boolean
 	},
-	emits: ["open", "remove"],
+	emits: [
+		"open",
+		"remove",
+		"download"
+	],
 	setup(e) {
 		let t = e, n = (e) => a[t.locale][e] || e, r = Bi(() => new Date(t.book.updatedAt).toLocaleDateString(t.locale === "va" ? "ca-ES-valencia" : t.locale));
 		return (t, i) => (X(), Z("article", Qa, [
@@ -2920,77 +2938,94 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 				onClick: i[0] ||= (n) => t.$emit("open", e.book)
 			}, I(e.book.title), 9, $a),
 			Q("p", null, I(r.value) + " · " + I(e.book.pageCount) + " " + I(n("pages").toLowerCase()), 1),
+			e.blocked ? (X(), Z("div", eo, [Q("p", null, I(n("bookBlockedHelp")), 1), Q("button", {
+				class: "download-original",
+				disabled: e.busy,
+				"aria-label": n("downloadOriginal") + ": " + e.book.title,
+				onClick: i[1] ||= (n) => t.$emit("download", e.book)
+			}, I(n("downloadOriginal")), 9, to)])) : hi("", !0),
 			Q("button", {
 				class: "delete-book",
 				disabled: e.busy,
 				"aria-label": n("deleteLabel") + ": " + e.book.title,
-				onClick: i[1] ||= (n) => t.$emit("remove", e.book)
-			}, " × ", 8, eo)
+				onClick: i[2] ||= (n) => t.$emit("remove", e.book)
+			}, " × ", 8, no)
 		]));
 	}
-}, no = {
+}, io = {
 	class: "shelf",
 	"aria-labelledby": "shelf-heading"
-}, ro = { class: "section-heading" }, io = { id: "shelf-heading" }, ao = {
+}, ao = { class: "section-heading" }, oo = { id: "shelf-heading" }, so = {
 	id: "book-count",
 	role: "status"
-}, oo = {
+}, co = {
 	key: 0,
 	class: "empty"
-}, so = {
+}, lo = {
 	__name: "Bookshelf",
 	props: {
 		locale: String,
 		action: Function,
-		openBook: Function
+		openBook: Function,
+		downloadOriginal: Function
 	},
 	setup(e, { expose: r }) {
-		let i = e, o = (e) => a[i.locale][e] || e, s = /* @__PURE__ */ rn([]), c = /* @__PURE__ */ H(!1), l = /* @__PURE__ */ H(null), u = 0;
-		async function d() {
-			let e = ++u, n = await t();
-			e === u && (s.value = n.sort((e, t) => t.updatedAt - e.updatedAt), await G());
+		let i = e, o = (e) => a[i.locale][e] || e, s = /* @__PURE__ */ rn([]), c = /* @__PURE__ */ H(/* @__PURE__ */ new Set()), l = /* @__PURE__ */ H(!1), u = /* @__PURE__ */ H(null), d = 0;
+		async function f() {
+			let e = ++d, n = await t();
+			e === d && (s.value = n.sort((e, t) => t.updatedAt - e.updatedAt), await G());
 		}
-		function f(e, t = "working") {
-			if (!c.value) return i.action(async () => {
-				c.value = !0;
+		function p(e, t = "working") {
+			if (!l.value) return i.action(async () => {
+				l.value = !0;
 				try {
 					return await e();
 				} finally {
-					c.value = !1, await G();
+					l.value = !1, await G();
 				}
 			}, t);
 		}
-		function p(e) {
-			return f(() => i.openBook(e), "loading");
-		}
 		function m(e) {
-			return f(async () => {
+			return p(async () => {
+				try {
+					await i.openBook(e), c.value.delete(e.id);
+				} catch (t) {
+					throw t.message === "bookBlocked" && c.value.add(e.id), t;
+				}
+			}, "loading");
+		}
+		function h(e) {
+			return p(async () => {
 				if (!confirm(o("deleteBook"))) return;
 				let t = s.value.findIndex((t) => t.id === e.id);
-				await n(e.id), await d();
-				let r = l.value.querySelectorAll(".book-open"), i = r[Math.min(t, r.length - 1)] || document.getElementById("new-book");
-				c.value = !1, await G(), i.focus();
+				await n(e.id), await f();
+				let r = u.value.querySelectorAll(".book-open"), i = r[Math.min(t, r.length - 1)] || document.getElementById("new-book");
+				l.value = !1, await G(), i.focus();
 			});
 		}
-		return r({ refresh: d }), (t, n) => (X(), Z("section", no, [Q("div", ro, [Q("h2", io, I(o("myBooks")), 1), Q("span", ao, I(s.value.length), 1)]), Q("div", {
+		return r({ refresh: f }), (t, n) => (X(), Z("section", io, [Q("div", ao, [Q("h2", oo, I(o("myBooks")), 1), Q("span", so, I(s.value.length), 1)]), Q("div", {
 			id: "books",
 			ref_key: "list",
-			ref: l,
+			ref: u,
 			class: "books"
-		}, [s.value.length ? hi("", !0) : (X(), Z("div", oo, I(o("empty")), 1)), (X(!0), Z(J, null, nr(s.value, (t) => (X(), oi(to, {
+		}, [s.value.length ? hi("", !0) : (X(), Z("div", co, I(o("empty")), 1)), (X(!0), Z(J, null, nr(s.value, (t) => (X(), oi(ro, {
 			key: t.id,
 			book: t,
 			locale: e.locale,
-			busy: c.value,
-			onOpen: p,
-			onRemove: m
+			busy: l.value,
+			blocked: c.value.has(t.id),
+			onDownload: e.downloadOriginal,
+			onOpen: m,
+			onRemove: h
 		}, null, 8, [
 			"book",
 			"locale",
-			"busy"
+			"busy",
+			"blocked",
+			"onDownload"
 		]))), 128))], 512)]));
 	}
-}, co = { class: "book-card" }, lo = ["src"], uo = {
+}, uo = { class: "book-card" }, fo = ["src"], po = {
 	__name: "ReviewCard",
 	props: {
 		item: Object,
@@ -2998,14 +3033,14 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 	},
 	emits: ["open"],
 	setup(e) {
-		return (t, n) => (X(), Z("article", co, [
+		return (t, n) => (X(), Z("article", uo, [
 			e.item.status === "pending" || e.item.status === "returned" || e.item.published ? (X(), Z("img", {
 				key: 0,
 				src: e.item.status === "pending" || e.item.status === "returned" ? `/api/llibres/reviews/${e.item.id}/files/cover.png` : `/api/llibres/public/${e.item.id}/cover.png`,
 				alt: "",
 				loading: "lazy",
 				style: { width: "100%" }
-			}, null, 8, lo)) : hi("", !0),
+			}, null, 8, fo)) : hi("", !0),
 			Q("button", {
 				class: "review-open",
 				onClick: n[0] ||= (n) => t.$emit("open", e.item)
@@ -3017,13 +3052,13 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 			].join(" · ")), 1)
 		]));
 	}
-}, fo = { class: "dialog-heading" }, po = { id: "reviews-heading" }, mo = ["hidden"], ho = ["href"], go = { class: "actions" }, _o = ["disabled"], vo = ["disabled"], yo = {
+}, mo = { class: "dialog-heading" }, ho = { id: "reviews-heading" }, go = ["hidden"], _o = ["href"], vo = { class: "actions" }, yo = ["disabled"], bo = ["disabled"], xo = {
 	id: "reviews-list",
 	class: "books"
-}, bo = ["hidden", "disabled"], xo = { class: "dialog-heading" }, So = { id: "review-title" }, Co = ["disabled"], wo = { id: "review-details" }, To = {
+}, So = ["hidden", "disabled"], Co = { class: "dialog-heading" }, wo = { id: "review-title" }, To = ["disabled"], Eo = { id: "review-details" }, Do = {
 	id: "review-feedback",
 	role: "alert"
-}, Eo = ["src", "title"], Do = { class: "check" }, Oo = ["disabled"], ko = ["disabled"], Ao = { class: "actions" }, jo = ["disabled"], Mo = ["disabled"], No = ["hidden", "disabled"], Po = {
+}, Oo = ["src", "title"], ko = { class: "check" }, Ao = ["disabled"], jo = ["disabled"], Mo = { class: "actions" }, No = ["disabled"], Po = ["disabled"], Fo = ["hidden", "disabled"], Io = {
 	__name: "ReviewsPanel",
 	props: {
 		locale: String,
@@ -3118,7 +3153,7 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 				/* @__PURE__ */ V(x) ? x.value++ : x++, u.value = [];
 			}
 		}, [
-			Q("div", fo, [Q("h2", po, I(r("reviewBooks")), 1), Q("button", {
+			Q("div", mo, [Q("h2", ho, I(r("reviewBooks")), 1), Q("button", {
 				id: "close-reviews",
 				onClick: te
 			}, I(r("close")), 1)]),
@@ -3132,18 +3167,18 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 				href: S.value,
 				target: "_blank",
 				rel: "noopener"
-			}, I(r("publicationSignIn")), 9, ho)], 8, mo),
-			Q("div", go, [Q("button", {
+			}, I(r("publicationSignIn")), 9, _o)], 8, go),
+			Q("div", vo, [Q("button", {
 				id: "refresh-reviews",
 				disabled: h.value,
 				onClick: t[0] ||= (e) => T(() => E())
-			}, I(r("refreshReviews")), 9, _o), Q("label", null, [K(Q("input", {
+			}, I(r("refreshReviews")), 9, yo), Q("label", null, [K(Q("input", {
 				id: "reviews-all",
 				"onUpdate:modelValue": t[1] ||= (e) => f.value = e,
 				disabled: h.value,
 				type: "checkbox",
 				onChange: t[2] ||= (e) => T(() => E())
-			}, null, 40, vo), [[Pa, f.value]]), Q("span", null, I(r("reviewedToo")), 1)])]),
+			}, null, 40, bo), [[Pa, f.value]]), Q("span", null, I(r("reviewedToo")), 1)])]),
 			Q("p", {
 				id: "reviews-status",
 				ref_key: "statusElement",
@@ -3151,7 +3186,7 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 				role: "status",
 				tabindex: "-1"
 			}, I(r(g.value)), 513),
-			Q("div", yo, [(X(!0), Z(J, null, nr(u.value, (e) => (X(), oi(uo, {
+			Q("div", xo, [(X(!0), Z(J, null, nr(u.value, (e) => (X(), oi(po, {
 				key: e.id,
 				item: e,
 				status: r(i[e.status]),
@@ -3162,7 +3197,7 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 				hidden: !m.value,
 				disabled: h.value,
 				onClick: t[3] ||= (e) => T(() => E(!0))
-			}, I(r("moreBooks")), 9, bo)
+			}, I(r("moreBooks")), 9, So)
 		], 544), Q("dialog", {
 			id: "review-dialog",
 			ref_key: "detail",
@@ -3170,65 +3205,65 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 			"aria-labelledby": "review-title",
 			onCancel: O
 		}, [
-			Q("div", xo, [Q("h2", So, I(d.value?.title), 1), Q("button", {
+			Q("div", Co, [Q("h2", wo, I(d.value?.title), 1), Q("button", {
 				id: "close-review",
 				disabled: h.value,
 				onClick: k
-			}, I(r("close")), 9, Co)]),
-			Q("p", wo, I(d.value ? [
+			}, I(r("close")), 9, To)]),
+			Q("p", Eo, I(d.value ? [
 				d.value.author,
 				d.value.class_name,
 				d.value.license,
 				r(i[d.value.status])
 			].join(" · ") : ""), 1),
-			Q("p", To, I(r(_.value)), 1),
+			Q("p", Do, I(r(_.value)), 1),
 			Q("iframe", {
 				id: "review-frame",
 				src: w.value,
 				title: r("reviewOpen"),
 				sandbox: "allow-same-origin allow-downloads"
-			}, null, 8, Eo),
-			Q("label", Do, [K(Q("input", {
+			}, null, 8, Oo),
+			Q("label", ko, [K(Q("input", {
 				id: "review-confirm",
 				"onUpdate:modelValue": t[5] ||= (e) => y.value = e,
 				type: "checkbox",
 				disabled: !C.value || h.value
-			}, null, 8, Oo), [[Pa, y.value]]), Q("span", null, I(r("reviewConfirm")), 1)]),
+			}, null, 8, Ao), [[Pa, y.value]]), Q("span", null, I(r("reviewConfirm")), 1)]),
 			Q("label", null, [Q("span", null, I(r("reviewComment")), 1), K(Q("textarea", {
 				id: "review-comment",
 				"onUpdate:modelValue": t[6] ||= (e) => v.value = e,
 				disabled: h.value,
 				maxlength: "1000",
 				rows: "3"
-			}, null, 8, ko), [[Na, v.value]])]),
-			Q("div", Ao, [
+			}, null, 8, jo), [[Na, v.value]])]),
+			Q("div", Mo, [
 				Q("button", {
 					id: "approve-review",
 					class: "primary",
 					disabled: !C.value || !y.value || h.value,
 					onClick: t[7] ||= (e) => T(() => A("approve"))
-				}, I(r("approveReview")), 9, jo),
+				}, I(r("approveReview")), 9, No),
 				Q("button", {
 					id: "return-review",
 					disabled: !C.value || h.value,
 					onClick: t[8] ||= (e) => T(() => A("return"))
-				}, I(r("returnReview")), 9, Mo),
+				}, I(r("returnReview")), 9, Po),
 				Q("button", {
 					id: "withdraw-review",
 					hidden: !d.value?.published,
 					disabled: h.value,
 					onClick: t[9] ||= (e) => T(() => A("withdraw"))
-				}, I(r("withdrawPublication")), 9, No)
+				}, I(r("withdrawPublication")), 9, Fo)
 			])
 		], 544)], 64));
 	}
-}, Fo = { class: "dialog-heading" }, Io = { id: "create-heading" }, Lo = ["aria-label"], Ro = { for: "title" }, zo = ["placeholder"], Bo = { class: "templates" }, Vo = { class: "template-card sage" }, Ho = { class: "template-card peach" }, Uo = { class: "template-card sage" }, Wo = { class: "template-card cream" }, Go = {
+}, Lo = { class: "dialog-heading" }, Ro = { id: "create-heading" }, zo = ["aria-label"], Bo = { for: "title" }, Vo = ["placeholder"], Ho = { class: "templates" }, Uo = { class: "template-card sage" }, Wo = { class: "template-card peach" }, Go = { class: "template-card sage" }, Ko = { class: "template-card cream" }, qo = {
 	key: 0,
 	for: "comic-layout"
-}, Ko = ["value"], qo = {
+}, Jo = ["value"], Yo = {
 	class: "primary",
 	type: "submit"
-}, Jo = {
+}, Xo = {
 	__name: "CreateDialog",
 	props: {
 		locale: String,
@@ -3261,14 +3296,14 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 			id: "create-form",
 			onSubmit: Wa(d, ["prevent"])
 		}, [
-			Q("div", Fo, [Q("h2", Io, I(r("createTitle")), 1), Q("button", {
+			Q("div", Lo, [Q("h2", Ro, I(r("createTitle")), 1), Q("button", {
 				type: "button",
 				class: "icon-button",
 				id: "close-create",
 				"aria-label": r("close"),
 				onClick: t[0] ||= (e) => i.value.close()
-			}, " × ", 8, Lo)]),
-			Q("label", Ro, I(r("title")), 1),
+			}, " × ", 8, zo)]),
+			Q("label", Bo, I(r("title")), 1),
 			K(Q("input", {
 				id: "title",
 				ref_key: "input",
@@ -3278,34 +3313,34 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 				required: "",
 				maxlength: "120",
 				autocomplete: "off"
-			}, null, 8, zo), [[Na, s.value]]),
-			Q("fieldset", null, [Q("legend", null, I(r("template")), 1), Q("div", Bo, [
+			}, null, 8, Vo), [[Na, s.value]]),
+			Q("fieldset", null, [Q("legend", null, I(r("template")), 1), Q("div", Ho, [
 				Q("label", null, [K(Q("input", {
 					type: "radio",
 					"onUpdate:modelValue": t[2] ||= (e) => c.value = e,
 					name: "template",
 					value: "comic"
-				}, null, 512), [[Ia, c.value]]), Q("span", Vo, [Q("b", null, I(r("comic")), 1), Q("small", null, I(r("comicHelp")), 1)])]),
+				}, null, 512), [[Ia, c.value]]), Q("span", Uo, [Q("b", null, I(r("comic")), 1), Q("small", null, I(r("comicHelp")), 1)])]),
 				Q("label", null, [K(Q("input", {
 					type: "radio",
 					"onUpdate:modelValue": t[3] ||= (e) => c.value = e,
 					name: "template",
 					value: "story"
-				}, null, 512), [[Ia, c.value]]), Q("span", Ho, [Q("b", null, I(r("story")), 1), Q("small", null, I(r("storyHelp")), 1)])]),
+				}, null, 512), [[Ia, c.value]]), Q("span", Wo, [Q("b", null, I(r("story")), 1), Q("small", null, I(r("storyHelp")), 1)])]),
 				Q("label", null, [K(Q("input", {
 					type: "radio",
 					"onUpdate:modelValue": t[4] ||= (e) => c.value = e,
 					name: "template",
 					value: "album"
-				}, null, 512), [[Ia, c.value]]), Q("span", Uo, [Q("b", null, I(r("album")), 1), Q("small", null, I(r("albumHelp")), 1)])]),
+				}, null, 512), [[Ia, c.value]]), Q("span", Go, [Q("b", null, I(r("album")), 1), Q("small", null, I(r("albumHelp")), 1)])]),
 				Q("label", null, [K(Q("input", {
 					type: "radio",
 					"onUpdate:modelValue": t[5] ||= (e) => c.value = e,
 					name: "template",
 					value: "blank"
-				}, null, 512), [[Ia, c.value]]), Q("span", Wo, [Q("b", null, I(r("blank")), 1), Q("small", null, I(r("blankHelp")), 1)])])
+				}, null, 512), [[Ia, c.value]]), Q("span", Ko, [Q("b", null, I(r("blank")), 1), Q("small", null, I(r("blankHelp")), 1)])])
 			])]),
-			c.value === "comic" ? (X(), Z("label", Go, [mi(I(r("comicLayout")) + " ", 1), K(Q("select", {
+			c.value === "comic" ? (X(), Z("label", qo, [mi(I(r("comicLayout")) + " ", 1), K(Q("select", {
 				id: "comic-layout",
 				"onUpdate:modelValue": t[6] ||= (e) => l.value = e
 			}, [(X(), Z(J, null, nr([
@@ -3315,26 +3350,26 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 			], (e) => Q("option", {
 				key: e,
 				value: e
-			}, I(e) + " " + I(r("comicPanels")), 9, Ko)), 64))], 512), [[
+			}, I(e) + " " + I(r("comicPanels")), 9, Jo)), 64))], 512), [[
 				La,
 				l.value,
 				void 0,
 				{ number: !0 }
 			]])])) : hi("", !0),
-			Q("button", qo, I(r("start")), 1)
+			Q("button", Yo, I(r("start")), 1)
 		], 32)], 512));
 	}
-}, Yo = ["hidden", "aria-label"], Xo = { class: "book-toolbar" }, Zo = ["aria-label"], Qo = {
+}, Zo = ["hidden", "aria-label"], Qo = { class: "book-toolbar" }, $o = ["aria-label"], es = {
 	id: "save-status",
 	role: "status"
-}, $o = ["hidden"], es = { class: "workspace-body" }, ts = { class: "pages-panel" }, ns = { class: "section-heading" }, rs = { id: "page-count" }, is = { id: "pages" }, as = [
+}, ts = ["hidden"], ns = { class: "workspace-body" }, rs = { class: "pages-panel" }, is = { class: "section-heading" }, as = { id: "page-count" }, os = { id: "pages" }, ss = [
 	"data-id",
 	"aria-current",
 	"onClick"
-], os = ["disabled"], ss = {
+], cs = ["disabled"], ls = {
 	key: 0,
 	for: "new-comic-layout"
-}, cs = ["value"], ls = { class: "page-actions" }, us = ["disabled"], ds = ["disabled"], fs = ["disabled"], ps = ["disabled"], ms = { class: "tip" }, hs = { class: "editor-panel" }, gs = { class: "editor-toolbar" }, _s = { id: "page-name" }, vs = ["disabled"], ys = ["disabled"], bs = ["disabled"], xs = ["disabled"], Ss = ["disabled"], Cs = ["aria-label"], ws = { for: "comic-panel" }, Ts = ["value"], Es = ["value"], Ds = ["disabled"], Os = {
+}, us = ["value"], ds = { class: "page-actions" }, fs = ["disabled"], ps = ["disabled"], ms = ["disabled"], hs = ["disabled"], gs = { class: "tip" }, _s = { class: "editor-panel" }, vs = { class: "editor-toolbar" }, ys = { id: "page-name" }, bs = ["disabled"], xs = ["disabled"], Ss = ["disabled"], Cs = ["disabled"], ws = ["disabled"], Ts = ["aria-label"], Es = { for: "comic-panel" }, Ds = ["value"], Os = ["value"], ks = ["disabled"], As = {
 	__name: "WorkshopView",
 	props: { core: Object },
 	emits: ["publish", "bubble"],
@@ -3344,7 +3379,7 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 			id: "workspace",
 			hidden: !U(r).active,
 			"aria-label": U(i)("workshop")
-		}, [Q("div", Xo, [
+		}, [Q("div", Qo, [
 			Q("button", {
 				id: "back",
 				onClick: n[0] ||= (t) => e.core.action(e.core.back, "saving")
@@ -3355,8 +3390,8 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 				"aria-label": U(i)("title"),
 				onChange: n[2] ||= (t) => e.core.renameTitle(),
 				maxlength: "120"
-			}, null, 40, Zo), [[Na, U(r).title]]),
-			Q("span", Qo, I(U(i)(U(r).statusKey)), 1),
+			}, null, 40, $o), [[Na, U(r).title]]),
+			Q("span", es, I(U(i)(U(r).statusKey)), 1),
 			Q("button", {
 				id: "save-book",
 				onClick: n[3] ||= (t) => e.core.action(e.core.persist, "saving")
@@ -3374,22 +3409,22 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 				id: "publish-book",
 				onClick: n[6] ||= (e) => t.$emit("publish"),
 				hidden: !U(r).publicationEnabled
-			}, I(U(i)("publishBook")), 9, $o)
-		]), Q("div", es, [Q("aside", ts, [
-			Q("div", ns, [Q("h2", null, I(U(i)("pages")), 1), Q("span", rs, I(U(r).pages.length), 1)]),
-			Q("ol", is, [(X(!0), Z(J, null, nr(U(r).pages, (t, n) => (X(), Z("li", { key: t.id }, [Q("button", {
+			}, I(U(i)("publishBook")), 9, ts)
+		]), Q("div", ns, [Q("aside", rs, [
+			Q("div", is, [Q("h2", null, I(U(i)("pages")), 1), Q("span", as, I(U(r).pages.length), 1)]),
+			Q("ol", os, [(X(!0), Z(J, null, nr(U(r).pages, (t, n) => (X(), Z("li", { key: t.id }, [Q("button", {
 				class: "page-tab",
 				"data-id": t.id,
 				"aria-current": String(t.id === U(r).selected),
 				onClick: (n) => e.core.action(() => e.core.select(t.id))
-			}, [Q("small", null, I(U(i)("page")) + " " + I(n + 1), 1), mi(I(t.pageName), 1)], 8, as)]))), 128))]),
+			}, [Q("small", null, I(U(i)("page")) + " " + I(n + 1), 1), mi(I(t.pageName), 1)], 8, ss)]))), 128))]),
 			Q("button", {
 				id: "add-page",
 				disabled: U(r).contentCount >= 50,
 				onClick: n[7] ||= (t) => e.core.action(e.core.addPage),
 				class: "add-page"
-			}, I(U(i)("addPage")), 9, os),
-			U(r).comic ? (X(), Z("label", ss, [mi(I(U(i)("comicNewPage")) + " ", 1), K(Q("select", {
+			}, I(U(i)("addPage")), 9, cs),
+			U(r).comic ? (X(), Z("label", ls, [mi(I(U(i)("comicNewPage")) + " ", 1), K(Q("select", {
 				id: "new-comic-layout",
 				"onUpdate:modelValue": n[8] ||= (e) => U(r).newComicLayout = e
 			}, [(X(), Z(J, null, nr([
@@ -3399,77 +3434,77 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 			], (e) => Q("option", {
 				key: e,
 				value: e
-			}, I(e) + " " + I(U(i)("comicPanels")), 9, cs)), 64))], 512), [[
+			}, I(e) + " " + I(U(i)("comicPanels")), 9, us)), 64))], 512), [[
 				La,
 				U(r).newComicLayout,
 				void 0,
 				{ number: !0 }
 			]])])) : hi("", !0),
-			Q("div", ls, [
+			Q("div", ds, [
 				Q("button", {
 					id: "move-up",
 					disabled: U(r).automatic || U(r).contentIndex <= 0,
 					onClick: n[9] ||= (t) => e.core.action(() => e.core.move(-1))
-				}, I(U(i)("up")), 9, us),
+				}, I(U(i)("up")), 9, fs),
 				Q("button", {
 					id: "move-down",
 					disabled: U(r).automatic || U(r).contentIndex >= U(r).contentCount - 1,
 					onClick: n[10] ||= (t) => e.core.action(() => e.core.move(1))
-				}, I(U(i)("down")), 9, ds),
+				}, I(U(i)("down")), 9, ps),
 				Q("button", {
 					id: "rename-page",
 					disabled: U(r).automatic,
 					onClick: n[11] ||= (t) => e.core.action(e.core.renamePage)
-				}, I(U(i)("rename")), 9, fs),
+				}, I(U(i)("rename")), 9, ms),
 				Q("button", {
 					id: "delete-page",
 					disabled: U(r).automatic || U(r).contentCount <= 1,
 					onClick: n[12] ||= (t) => e.core.action(e.core.deletePage)
-				}, I(U(i)("delete")), 9, ps)
+				}, I(U(i)("delete")), 9, hs)
 			]),
-			Q("p", ms, I(U(i)(U(r).automatic ? "creditsHint" : U(r).comicPanels ? "comicTip" : "tip")), 1)
-		]), Q("div", hs, [
-			Q("div", gs, [
-				Q("span", _s, I(o.value), 1),
+			Q("p", gs, I(U(i)(U(r).automatic ? "creditsHint" : U(r).comicPanels ? "comicTip" : "tip")), 1)
+		]), Q("div", _s, [
+			Q("div", vs, [
+				Q("span", ys, I(o.value), 1),
 				Q("button", {
 					id: "edit-page",
 					disabled: U(r).automatic,
 					onClick: n[13] ||= (t) => e.core.action(() => e.core.select())
-				}, I(U(i)("edit")), 9, vs),
+				}, I(U(i)("edit")), 9, bs),
 				Q("button", {
 					id: "add-image",
 					disabled: U(r).automatic,
 					onClick: n[14] ||= (t) => e.core.pickImage()
-				}, I(U(i)("image")), 9, ys),
+				}, I(U(i)("image")), 9, xs),
 				Q("button", {
 					id: "draw",
 					disabled: U(r).automatic,
 					onClick: n[15] ||= (t) => e.core.action(() => e.core.drawing(!0))
-				}, I(U(i)("draw")), 9, bs),
+				}, I(U(i)("draw")), 9, Ss),
 				Q("button", {
 					id: "select",
 					disabled: U(r).automatic,
 					onClick: n[16] ||= (t) => e.core.action(() => e.core.drawing(!1))
-				}, I(U(i)("select")), 9, xs),
+				}, I(U(i)("select")), 9, Cs),
 				Q("button", {
 					id: "advanced",
 					disabled: U(r).automatic,
 					onClick: n[17] ||= (t) => e.core.advanced()
-				}, I(U(i)(U(r).advanced ? "editSimple" : "advanced")), 9, Ss)
+				}, I(U(i)(U(r).advanced ? "editSimple" : "advanced")), 9, ws)
 			]),
 			U(r).comicPanels ? (X(), Z("div", {
 				key: 0,
 				class: "comic-toolbar",
 				"aria-label": U(i)("comic")
 			}, [
-				Q("label", ws, [mi(I(U(i)("comicPanel")) + " ", 1), Q("select", {
+				Q("label", Es, [mi(I(U(i)("comicPanel")) + " ", 1), Q("select", {
 					id: "comic-panel",
 					value: U(r).comicPanelIndex,
 					onChange: n[18] ||= (t) => e.core.chooseComicPanel(t.target.value)
 				}, [(X(!0), Z(J, null, nr(U(r).comicPanels, (e) => (X(), Z("option", {
 					key: e,
 					value: e - 1
-				}, I(e), 9, Es))), 128))], 40, Ts)]),
+				}, I(e), 9, Os))), 128))], 40, Ds)]),
 				Q("button", {
 					id: "add-bubble",
 					onClick: n[19] ||= (e) => t.$emit("bubble", !1)
@@ -3478,20 +3513,20 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 					id: "edit-bubble",
 					disabled: !U(r).bubbleSelected,
 					onClick: n[20] ||= (e) => t.$emit("bubble", !0)
-				}, I(U(i)("comicEditBubble")), 9, Ds),
+				}, I(U(i)("comicEditBubble")), 9, ks),
 				Q("span", null, I(U(i)("comicPlacementHint")), 1)
-			], 8, Cs)) : hi("", !0),
+			], 8, Ts)) : hi("", !0),
 			Q("div", {
 				id: "engine-host",
 				ref_key: "engineHost",
 				ref: a
 			}, null, 512)
-		])])], 8, Yo));
+		])])], 8, Zo));
 	}
-}, ks = { class: "reader-toolbar" }, As = { id: "reader-title" }, js = ["href"], Ms = {
+}, js = { class: "reader-toolbar" }, Ms = { id: "reader-title" }, Ns = ["href"], Ps = {
 	id: "reader-page",
 	class: "reader-page"
-}, Ns = { class: "reader-navigation" }, Ps = ["disabled"], Fs = { id: "reader-position" }, Is = ["disabled"], Ls = {
+}, Fs = { class: "reader-navigation" }, Is = ["disabled"], Ls = { id: "reader-position" }, Rs = ["disabled"], zs = {
 	__name: "ReaderDialog",
 	props: { core: Object },
 	emits: ["example-close"],
@@ -3534,12 +3569,12 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 			"aria-labelledby": "reader-title",
 			onCancel: h
 		}, [
-			Q("div", ks, [
+			Q("div", js, [
 				Q("button", {
 					id: "close-reader",
 					onClick: g
 				}, I(U(a)(u.value ? "close" : "returnEdit")), 1),
-				Q("strong", As, I(s.value), 1),
+				Q("strong", Ms, I(s.value), 1),
 				u.value ? hi("", !0) : (X(), Z("button", {
 					key: 0,
 					id: "export-html",
@@ -3555,25 +3590,25 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 					id: "reader-download-example",
 					href: d.value,
 					download: ""
-				}, I(U(a)("demoDownload")), 9, js)) : hi("", !0)
+				}, I(U(a)("demoDownload")), 9, Ns)) : hi("", !0)
 			]),
-			K(Q("div", Ms, null, 512), [[p, c.value[l.value]]]),
-			Q("div", Ns, [
+			K(Q("div", Ps, null, 512), [[p, c.value[l.value]]]),
+			Q("div", Fs, [
 				Q("button", {
 					id: "prev",
 					disabled: l.value <= 0,
 					onClick: n[2] ||= (e) => l.value--
-				}, I(U(a)("prev")), 9, Ps),
-				Q("span", Fs, I(l.value + 1) + " / " + I(c.value.length), 1),
+				}, I(U(a)("prev")), 9, Is),
+				Q("span", Ls, I(l.value + 1) + " / " + I(c.value.length), 1),
 				Q("button", {
 					id: "next",
 					disabled: l.value >= c.value.length - 1,
 					onClick: n[3] ||= (e) => l.value++
-				}, I(U(a)("next")), 9, Is)
+				}, I(U(a)("next")), 9, Rs)
 			])
 		], 544));
 	}
-}, Rs = { class: "dialog-heading" }, zs = { id: "image-picker-title" }, Bs = { class: "image-sources" }, Vs = {
+}, Bs = { class: "dialog-heading" }, Vs = { id: "image-picker-title" }, Hs = { class: "image-sources" }, Us = {
 	__name: "ImagePicker",
 	props: { core: Object },
 	emits: ["device"],
@@ -3632,11 +3667,11 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 			onCancel: d,
 			"aria-labelledby": "image-picker-title"
 		}, [
-			Q("div", Rs, [Q("h2", zs, I(U(o)("chooseImage")), 1), Q("button", {
+			Q("div", Bs, [Q("h2", Vs, I(U(o)("chooseImage")), 1), Q("button", {
 				id: "close-image-picker",
 				onClick: d
 			}, I(U(o)("close")), 1)]),
-			Q("div", Bs, [
+			Q("div", Hs, [
 				Q("button", {
 					id: "device-image",
 					onClick: g
@@ -3662,14 +3697,14 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 			}, null, 512)
 		], 544));
 	}
-}, Hs = { class: "dialog-heading" }, Us = { id: "publish-heading" }, Ws = ["hidden"], Gs = ["hidden"], Ks = ["href"], qs = ["data-status", "hidden"], Js = { id: "submission-message" }, Ys = { id: "submission-feedback" }, Xs = ["hidden"], Zs = {
+}, Ws = { class: "dialog-heading" }, Gs = { id: "publish-heading" }, Ks = ["hidden"], qs = ["hidden"], Js = ["href"], Ys = ["data-status", "hidden"], Xs = { id: "submission-message" }, Zs = { id: "submission-feedback" }, Qs = ["hidden"], $s = {
 	id: "publication-feedback",
 	role: "alert"
-}, Qs = ["hidden"], $s = ["href"], ec = ["href"], tc = ["hidden"], nc = ["hidden"], rc = { id: "publish-title" }, ic = ["src"], ac = { class: "check" }, oc = { class: "check" }, sc = { id: "publication-consent-label" }, cc = {
+}, ec = ["hidden"], tc = ["href"], nc = ["href"], rc = ["hidden"], ic = ["hidden"], ac = { id: "publish-title" }, oc = ["src"], sc = { class: "check" }, cc = { class: "check" }, lc = { id: "publication-consent-label" }, uc = {
 	id: "confirm-publish",
 	type: "submit",
 	class: "primary"
-}, lc = {
+}, dc = {
 	__name: "PublicationDialog",
 	props: { core: Object },
 	setup(e, { expose: t }) {
@@ -3788,14 +3823,14 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 			"aria-labelledby": "publish-heading",
 			onCancel: te
 		}, [
-			Q("div", Hs, [Q("h2", Us, I(U(r)(c.value ? "submitReview" : "publishBook")), 1), Q("button", {
+			Q("div", Ws, [Q("h2", Gs, I(U(r)(c.value ? "submitReview" : "publishBook")), 1), Q("button", {
 				id: "close-publish",
 				onClick: te
 			}, I(U(r)("close")), 1)]),
 			Q("p", {
 				id: "publish-intro",
 				hidden: c.value
-			}, I(U(r)("publishIntro")), 9, Ws),
+			}, I(U(r)("publishIntro")), 9, Ks),
 			Q("section", {
 				id: "publication-current",
 				role: "status",
@@ -3814,7 +3849,7 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 					href: g.value || void 0,
 					target: "_blank",
 					rel: "noopener"
-				}, I(U(r)("openPublication")), 9, Ks),
+				}, I(U(r)("openPublication")), 9, Js),
 				Q("button", {
 					id: "copy-publication",
 					onClick: t[0] ||= (e) => D(N)
@@ -3823,7 +3858,7 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 					id: "withdraw-publication",
 					onClick: j
 				}, I(U(r)("withdrawPublication")), 1)
-			], 8, Gs),
+			], 8, qs),
 			Q("section", {
 				id: "submission-state",
 				role: "status",
@@ -3836,8 +3871,8 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 					ref: o,
 					tabindex: "-1"
 				}, I(U(r)(ee.value)), 513),
-				Q("p", Js, I(U(r)(T.value)), 1),
-				Q("p", Ys, I(s.value?.feedback), 1),
+				Q("p", Xs, I(U(r)(T.value)), 1),
+				Q("p", Zs, I(s.value?.feedback), 1),
 				Q("button", {
 					id: "refresh-submission",
 					onClick: t[1] ||= (e) => D(O)
@@ -3846,9 +3881,9 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 					id: "cancel-submission",
 					hidden: !["pending", "returned"].includes(w.value),
 					onClick: M
-				}, I(U(r)("cancelSubmission")), 9, Xs)
-			], 8, qs),
-			Q("p", Zs, I(U(r)(h.value)), 1),
+				}, I(U(r)("cancelSubmission")), 9, Qs)
+			], 8, Ys),
+			Q("p", $s, I(U(r)(h.value)), 1),
 			Q("section", {
 				id: "publication-login",
 				hidden: !d.value
@@ -3860,36 +3895,36 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 					href: "/api/auth/oidc/login?next=" + S.value,
 					target: "_blank",
 					rel: "noopener"
-				}, I(U(r)("publicationSignIn")), 9, $s),
+				}, I(U(r)("publicationSignIn")), 9, tc),
 				Q("a", {
 					id: "publication-student-sign-in",
 					class: "button",
 					href: "/student.html?next=" + S.value,
 					target: "_blank",
 					rel: "noopener"
-				}, I(U(r)("studentSignIn")), 9, ec),
+				}, I(U(r)("studentSignIn")), 9, nc),
 				Q("button", {
 					id: "check-publication-login",
 					onClick: t[2] ||= (e) => D(O)
 				}, I(U(r)("refreshRebost")), 1)
-			], 8, Qs),
+			], 8, ec),
 			Q("p", {
 				id: "submission-intro",
 				hidden: !c.value
-			}, I(U(r)("submissionIntro")), 9, tc),
+			}, I(U(r)("submissionIntro")), 9, rc),
 			Q("form", {
 				id: "publish-form",
 				hidden: !f.value,
 				onSubmit: t[8] ||= Wa((e) => D(A, "publishing"), ["prevent"])
 			}, [
-				Q("h3", rc, I(p.value), 1),
+				Q("h3", ac, I(p.value), 1),
 				Q("img", {
 					id: "publish-cover",
 					src: m.value || void 0,
 					width: "320",
 					height: "180",
 					alt: ""
-				}, null, 8, ic),
+				}, null, 8, oc),
 				Q("label", null, [Q("span", null, I(U(r)("publishAuthor")), 1), K(Q("input", {
 					id: "publish-author",
 					"onUpdate:modelValue": t[3] ||= (e) => y.author = e,
@@ -3911,28 +3946,28 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 					Q("option", { value: "CC-BY-4.0" }, "CC BY 4.0", -1),
 					Q("option", { value: "CC0-1.0" }, "CC0 1.0", -1)
 				]], 512), [[La, y.license]])]),
-				Q("label", ac, [K(Q("input", {
+				Q("label", sc, [K(Q("input", {
 					id: "publish-editable",
 					"onUpdate:modelValue": t[6] ||= (e) => y.editable = e,
 					type: "checkbox"
 				}, null, 512), [[Pa, y.editable]]), Q("span", null, I(U(r)("publishEditable")), 1)]),
-				Q("label", oc, [K(Q("input", {
+				Q("label", cc, [K(Q("input", {
 					id: "publish-confirm",
 					"onUpdate:modelValue": t[7] ||= (e) => y.confirmed = e,
 					type: "checkbox",
 					required: ""
-				}, null, 512), [[Pa, y.confirmed]]), Q("span", sc, I(U(r)(c.value ? "submissionConfirm" : "publishConfirm")), 1)]),
-				Q("button", cc, I(U(r)(c.value ? "submitReview" : s.value?.published ? "updatePublication" : "publishBook")), 1)
-			], 40, nc)
+				}, null, 512), [[Pa, y.confirmed]]), Q("span", lc, I(U(r)(c.value ? "submissionConfirm" : "publishConfirm")), 1)]),
+				Q("button", uc, I(U(r)(c.value ? "submitReview" : s.value?.published ? "updatePublication" : "publishBook")), 1)
+			], 40, ic)
 		], 544));
 	}
-}, uc = { class: "dialog-heading" }, dc = { id: "shared-heading" }, fc = ["hidden", "href"], pc = ["aria-label"], mc = {
+}, fc = { class: "dialog-heading" }, pc = { id: "shared-heading" }, mc = ["hidden", "href"], hc = ["aria-label"], gc = {
 	id: "shared-status",
 	role: "status"
-}, hc = {
+}, _c = {
 	id: "shared-books",
 	class: "books"
-}, gc = ["src"], _c = ["onClick"], vc = ["hidden"], yc = { class: "dialog-heading" }, bc = { id: "published-title" }, xc = ["src", "title"], Sc = {
+}, vc = ["src"], yc = ["onClick"], bc = ["hidden"], xc = { class: "dialog-heading" }, Sc = { id: "published-title" }, Cc = ["src", "title"], wc = {
 	__name: "SharedStories",
 	props: { core: Object },
 	setup(e, { expose: t }) {
@@ -3977,7 +4012,7 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 			"aria-labelledby": "shared-heading",
 			onCancel: t[3] ||= (e) => /* @__PURE__ */ V(h) ? h.value++ : h++
 		}, [
-			Q("div", uc, [Q("h2", dc, I(U(r)("sharedStories")), 1), Q("button", {
+			Q("div", fc, [Q("h2", pc, I(U(r)("sharedStories")), 1), Q("button", {
 				id: "close-shared",
 				onClick: y
 			}, I(U(r)("close")), 1)]),
@@ -3988,7 +4023,7 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 				href: c.value || void 0,
 				target: "_blank",
 				rel: "noopener"
-			}, I(U(r)("openBank")), 9, fc),
+			}, I(U(r)("openBank")), 9, mc),
 			Q("form", {
 				id: "shared-search-form",
 				onSubmit: t[1] ||= Wa((e) => g(() => _()), ["prevent"])
@@ -3998,9 +4033,9 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 				type: "search",
 				maxlength: "200",
 				"aria-label": U(r)("searchBooksLabel")
-			}, null, 8, pc), [[Na, o.value]]), Q("button", null, I(U(r)("searchBooks")), 1)], 32),
-			Q("p", mc, I(U(r)(f.value)), 1),
-			Q("div", hc, [(X(!0), Z(J, null, nr(s.value, (e) => (X(), Z("article", {
+			}, null, 8, hc), [[Na, o.value]]), Q("button", null, I(U(r)("searchBooks")), 1)], 32),
+			Q("p", gc, I(U(r)(f.value)), 1),
+			Q("div", _c, [(X(!0), Z(J, null, nr(s.value, (e) => (X(), Z("article", {
 				key: e.external_id,
 				class: "book-card"
 			}, [
@@ -4008,25 +4043,25 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 					src: `/api/llibres/public/${e.external_id}/cover.png`,
 					alt: "",
 					loading: "lazy"
-				}, null, 8, gc),
+				}, null, 8, vc),
 				Q("button", {
 					class: "book-open",
 					onClick: (t) => b(e)
-				}, I(e.title), 9, _c),
+				}, I(e.title), 9, yc),
 				Q("p", null, I(e.author), 1)
 			]))), 128))]),
 			Q("button", {
 				id: "shared-more",
 				hidden: !d.value,
 				onClick: t[2] ||= (e) => g(() => _(!0))
-			}, I(U(r)("moreBooks")), 9, vc)
+			}, I(U(r)("moreBooks")), 9, bc)
 		], 544), Q("dialog", {
 			id: "published-reader",
 			ref_key: "reader",
 			ref: a,
 			"aria-labelledby": "published-title",
 			onCancel: t[4] ||= (e) => p.value = null
-		}, [Q("div", yc, [Q("h2", bc, I(p.value?.title), 1), Q("button", {
+		}, [Q("div", xc, [Q("h2", Sc, I(p.value?.title), 1), Q("button", {
 			id: "close-published-reader",
 			onClick: x
 		}, I(U(r)("close")), 1)]), Q("iframe", {
@@ -4034,9 +4069,9 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 			src: p.value ? `/api/llibres/public/${p.value.external_id}/index.html` : void 0,
 			title: U(r)("publishedBook"),
 			sandbox: "allow-downloads"
-		}, null, 8, xc)], 544)], 64));
+		}, null, 8, Cc)], 544)], 64));
 	}
-}, Cc = ["id", "aria-labelledby"], wc = ["href", "aria-label"], Tc = ["src", "alt"], Ec = { class: "eyebrow" }, Dc = ["id"], Oc = { class: "actions" }, kc = ["id", "href"], Ac = ["id", "disabled"], jc = ["id", "href"], Mc = {
+}, Tc = ["id", "aria-labelledby"], Ec = ["href", "aria-label"], Dc = ["src", "alt"], Oc = { class: "eyebrow" }, kc = ["id"], Ac = { class: "actions" }, jc = ["id", "href"], Mc = ["id", "disabled"], Nc = ["id", "href"], Pc = {
 	__name: "DemoBook",
 	props: {
 		locale: String,
@@ -4060,36 +4095,36 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 			width: "320",
 			height: "180",
 			loading: "lazy"
-		}, null, 8, Tc)], 8, wc), Q("div", null, [
-			Q("p", Ec, I(U(a)[e.locale][e.comic ? "demoComicLabel" : "demoLabel"]), 1),
-			Q("h2", { id: i.value + "-heading" }, I(r.value), 9, Dc),
+		}, null, 8, Dc)], 8, Ec), Q("div", null, [
+			Q("p", Oc, I(U(a)[e.locale][e.comic ? "demoComicLabel" : "demoLabel"]), 1),
+			Q("h2", { id: i.value + "-heading" }, I(r.value), 9, kc),
 			Q("p", null, I(U(a)[e.locale].demoDescription), 1),
-			Q("div", Oc, [
+			Q("div", Ac, [
 				Q("a", {
 					id: e.comic ? "read-comic-demo" : "read-demo",
 					class: "demo-link",
 					href: n.value + "/",
 					onClick: o[1] ||= Wa((e) => t.$emit("read"), ["prevent"])
-				}, I(U(a)[e.locale].demoRead), 9, kc),
+				}, I(U(a)[e.locale].demoRead), 9, jc),
 				Q("button", {
 					id: e.comic ? "edit-comic-demo" : "edit-demo",
 					disabled: e.busy,
 					onClick: o[2] ||= (e) => t.$emit("edit")
-				}, I(U(a)[e.locale].demoEdit), 9, Ac),
+				}, I(U(a)[e.locale].demoEdit), 9, Mc),
 				Q("a", {
 					id: e.comic ? "download-comic-demo" : "download-demo",
 					class: "demo-link",
 					href: n.value + "/" + (e.comic ? "la-granota" : "la-papallona") + ".elpx",
 					download: ""
-				}, I(U(a)[e.locale].demoDownload), 9, jc)
+				}, I(U(a)[e.locale].demoDownload), 9, Nc)
 			])
-		])], 8, Cc));
+		])], 8, Tc));
 	}
-}, Nc = { class: "dialog-heading" }, Pc = { id: "bubble-heading" }, Fc = ["aria-label"], Ic = { for: "bubble-kind" }, Lc = { value: "speech" }, Rc = { value: "thought" }, zc = { value: "narration" }, Bc = { for: "bubble-text" }, Vc = {
+}, Fc = { class: "dialog-heading" }, Ic = { id: "bubble-heading" }, Lc = ["aria-label"], Rc = { for: "bubble-kind" }, zc = { value: "speech" }, Bc = { value: "thought" }, Vc = { value: "narration" }, Hc = { for: "bubble-text" }, Uc = {
 	id: "save-bubble",
 	class: "primary",
 	type: "submit"
-}, Hc = {
+}, Wc = {
 	__name: "BubbleDialog",
 	props: { core: Object },
 	setup(e, { expose: t }) {
@@ -4113,22 +4148,22 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 			ref: r,
 			"aria-labelledby": "bubble-heading"
 		}, [Q("form", { onSubmit: Wa(u, ["prevent"]) }, [
-			Q("div", Nc, [Q("h2", Pc, I(e.core.t("comicBubble")), 1), Q("button", {
+			Q("div", Fc, [Q("h2", Ic, I(e.core.t("comicBubble")), 1), Q("button", {
 				id: "close-bubble",
 				type: "button",
 				"aria-label": e.core.t("close"),
 				onClick: n[0] ||= (e) => r.value.close()
-			}, "×", 8, Fc)]),
-			Q("label", Ic, I(e.core.t("comicBubbleKind")), 1),
+			}, "×", 8, Lc)]),
+			Q("label", Rc, I(e.core.t("comicBubbleKind")), 1),
 			K(Q("select", {
 				id: "bubble-kind",
 				"onUpdate:modelValue": n[1] ||= (e) => o.value = e
 			}, [
-				Q("option", Lc, I(e.core.t("comicSpeech")), 1),
-				Q("option", Rc, I(e.core.t("comicThought")), 1),
-				Q("option", zc, I(e.core.t("comicNarration")), 1)
+				Q("option", zc, I(e.core.t("comicSpeech")), 1),
+				Q("option", Bc, I(e.core.t("comicThought")), 1),
+				Q("option", Vc, I(e.core.t("comicNarration")), 1)
 			], 512), [[La, o.value]]),
-			Q("label", Bc, I(e.core.t("comicBubbleText")), 1),
+			Q("label", Hc, I(e.core.t("comicBubbleText")), 1),
 			K(Q("textarea", {
 				id: "bubble-text",
 				ref_key: "input",
@@ -4139,13 +4174,13 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 				required: ""
 			}, null, 512), [[Na, a.value]]),
 			Q("p", null, I(e.core.t("comicBubbleHint")), 1),
-			Q("button", Vc, I(e.core.t("save")), 1)
+			Q("button", Uc, I(e.core.t("save")), 1)
 		], 32)], 512));
 	}
-}, Uc = { class: "masthead" }, Wc = ["disabled"], Gc = ["data-lang"], Kc = ["hidden"], qc = { class: "hero" }, Jc = { class: "eyebrow" }, Yc = { class: "intro" }, Xc = { class: "actions" }, Zc = ["hidden"], Qc = ["hidden"], $c = { class: "storage-note" }, el = {
+}, Gc = { class: "masthead" }, Kc = ["disabled"], qc = ["data-lang"], Jc = ["hidden"], Yc = { class: "hero" }, Xc = { class: "eyebrow" }, Zc = { class: "intro" }, Qc = { class: "actions" }, $c = ["hidden"], el = ["hidden"], tl = { class: "storage-note" }, nl = {
 	class: "hero-art",
 	"aria-hidden": "true"
-}, tl = { class: "book-cover" }, nl = { class: "ett-footer" }, rl = { class: "ett-footer__links" }, il = { href: "https://edutictac.es/" }, al = { href: "/about.html" }, ol = { href: "https://edutictac.es/privacitat.html" }, sl = { href: "https://edutictac.es/galetes.html" }, cl = { href: "https://edutictac.es/termes.html" }, ll = { href: "https://git.edutictac.es/Edutictac/edutictac-llibres" }, ul = ["hidden"], dl = ["hidden"], fl = { id: "busy-text" }, pl = {
+}, rl = { class: "book-cover" }, il = { class: "ett-footer" }, al = { class: "ett-footer__links" }, ol = { href: "https://edutictac.es/" }, sl = { href: "/about.html" }, cl = { href: "https://edutictac.es/privacitat.html" }, ll = { href: "https://edutictac.es/galetes.html" }, ul = { href: "https://edutictac.es/termes.html" }, dl = { href: "https://git.edutictac.es/Edutictac/edutictac-llibres" }, fl = ["hidden"], pl = ["hidden"], ml = { id: "busy-text" }, hl = {
 	__name: "App",
 	setup(e) {
 		let t = /* @__PURE__ */ H(null), n = /* @__PURE__ */ H(null), r = /* @__PURE__ */ H(null), i = /* @__PURE__ */ H(null), a = /* @__PURE__ */ H(null), o = /* @__PURE__ */ H(null), s = /* @__PURE__ */ H(null), c = /* @__PURE__ */ H(null), l = /* @__PURE__ */ H(null), u = /* @__PURE__ */ H(null), d = /* @__PURE__ */ H(null), f = Za({
@@ -4221,7 +4256,7 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 			let e = new URL(location.href).searchParams.get("example");
 			h.includes(e) && await b(e);
 		}), er(f.dispose), (e, h) => (X(), Z(J, null, [
-			Q("header", Uc, [
+			Q("header", Gc, [
 				h[14] ||= Q("a", {
 					class: "brand",
 					href: "/"
@@ -4238,24 +4273,24 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 					Q("option", { value: "ca" }, "Català", -1),
 					Q("option", { value: "va" }, "Valencià", -1),
 					Q("option", { value: "en" }, "English", -1)
-				]], 40, Wc)), [[La, U(p).locale]]) : hi("", !0),
+				]], 40, Kc)), [[La, U(p).locale]]) : hi("", !0),
 				S.value ? (X(), Z("edutictac-account", {
 					key: 1,
 					id: "accountWidget",
 					"data-home": "/commons-home",
 					"data-lang": U(p).locale,
 					"data-no-reload": ""
-				}, null, 8, Gc)) : hi("", !0)
+				}, null, 8, qc)) : hi("", !0)
 			]),
 			Q("main", {
 				id: "home",
 				hidden: U(p).active
 			}, [
-				Q("section", qc, [Q("div", null, [
-					Q("p", Jc, I(U(m)("eyebrow")), 1),
+				Q("section", Yc, [Q("div", null, [
+					Q("p", Xc, I(U(m)("eyebrow")), 1),
 					Q("h1", null, I(U(m)("headline")), 1),
-					Q("p", Yc, I(U(m)("intro")), 1),
-					Q("div", Xc, [
+					Q("p", Zc, I(U(m)("intro")), 1),
+					Q("div", Qc, [
 						Q("button", {
 							id: "new-book",
 							onClick: h[2] ||= (e) => r.value.open(),
@@ -4269,15 +4304,15 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 							id: "open-shared",
 							onClick: h[4] ||= (e) => c.value.open(),
 							hidden: !U(p).publicationEnabled
-						}, I(U(m)("sharedStories")), 9, Zc),
+						}, I(U(m)("sharedStories")), 9, $c),
 						Q("button", {
 							id: "open-reviews",
 							onClick: h[5] ||= (e) => n.value.open(),
 							hidden: !U(p).publicationEnabled
-						}, I(U(m)("reviewBooks")), 9, Qc)
+						}, I(U(m)("reviewBooks")), 9, el)
 					]),
-					Q("p", $c, I(U(m)("local")), 1)
-				]), Q("div", el, [Q("div", tl, [
+					Q("p", tl, I(U(m)("local")), 1)
+				]), Q("div", nl, [Q("div", rl, [
 					Q("span", null, [
 						mi(I(U(m)("coverTop")), 1),
 						h[15] ||= Q("br", null, null, -1),
@@ -4287,85 +4322,87 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 					h[17] ||= Q("div", { class: "hill" }, null, -1),
 					Q("i", null, I(U(m)("storySubtitle")), 1)
 				]), h[18] ||= Q("span", { class: "star" }, "✳", -1)])]),
-				$(Mc, {
+				$(Pc, {
 					locale: U(p).locale,
 					busy: U(p).busy,
 					onEdit: h[6] ||= (e) => y(!1),
 					onRead: h[7] ||= (e) => b("la-papallona")
 				}, null, 8, ["locale", "busy"]),
-				$(Mc, {
+				$(Pc, {
 					comic: "",
 					locale: U(p).locale,
 					busy: U(p).busy,
 					onEdit: h[8] ||= (e) => y(!0),
 					onRead: h[9] ||= (e) => b("la-granota")
 				}, null, 8, ["locale", "busy"]),
-				$(so, {
+				$(lo, {
 					ref_key: "shelf",
 					ref: t,
 					locale: U(p).locale,
 					action: U(f).action,
-					"open-book": U(f).openStored
+					"open-book": U(f).openStored,
+					"download-original": U(f).downloadOriginal
 				}, null, 8, [
 					"locale",
 					"action",
-					"open-book"
+					"open-book",
+					"download-original"
 				]),
-				Q("footer", nl, [h[20] ||= Q("p", { class: "ett-footer__id" }, [
+				Q("footer", il, [h[20] ||= Q("p", { class: "ett-footer__id" }, [
 					Q("span", { class: "ett-footer__brand" }, "EduTicTac"),
 					Q("span", { "aria-hidden": "true" }, "·"),
 					Q("span", { class: "ett-footer__service" }, "Llibres")
-				], -1), Q("div", rl, [
-					Q("a", il, I(U(m)("footerHome")), 1),
-					Q("a", al, I(U(m)("about")), 1),
-					Q("a", ol, I(U(m)("footerPrivacy")), 1),
-					Q("a", sl, I(U(m)("footerCookies")), 1),
-					Q("a", cl, I(U(m)("footerTerms")), 1),
-					Q("a", ll, I(U(m)("footerSource")), 1),
+				], -1), Q("div", al, [
+					Q("a", ol, I(U(m)("footerHome")), 1),
+					Q("a", sl, I(U(m)("about")), 1),
+					Q("a", cl, I(U(m)("footerPrivacy")), 1),
+					Q("a", ll, I(U(m)("footerCookies")), 1),
+					Q("a", ul, I(U(m)("footerTerms")), 1),
+					Q("a", dl, I(U(m)("footerSource")), 1),
 					h[19] ||= Q("a", { href: "https://git.edutictac.es/Edutictac/edutictac-llibres/src/branch/main/LICENSE" }, "AGPL-3.0", -1)
 				])])
-			], 8, Kc),
-			$(Os, {
+			], 8, Jc),
+			$(As, {
 				ref_key: "workshop",
 				ref: i,
 				core: U(f),
 				onPublish: h[10] ||= (e) => s.value.open(),
 				onBubble: h[11] ||= (e) => l.value.open(e)
 			}, null, 8, ["core"]),
-			$(Hc, {
+			$(Wc, {
 				ref_key: "bubble",
 				ref: l,
 				core: U(f)
 			}, null, 8, ["core"]),
-			$(Jo, {
+			$(Xo, {
 				ref_key: "createDialog",
 				ref: r,
 				locale: U(p).locale,
 				core: U(f)
 			}, null, 8, ["locale", "core"]),
-			$(Ls, {
+			$(zs, {
 				ref_key: "reader",
 				ref: a,
 				core: U(f),
 				onExampleClose: x
 			}, null, 8, ["core"]),
-			$(Vs, {
+			$(Us, {
 				ref_key: "picker",
 				ref: o,
 				core: U(f),
 				onDevice: h[12] ||= (e) => u.value.click()
 			}, null, 8, ["core"]),
-			$(lc, {
+			$(dc, {
 				ref_key: "publication",
 				ref: s,
 				core: U(f)
 			}, null, 8, ["core"]),
-			$(Sc, {
+			$(wc, {
 				ref_key: "shared",
 				ref: c,
 				core: U(f)
 			}, null, 8, ["core"]),
-			$(Po, {
+			$(Io, {
 				ref_key: "reviews",
 				ref: n,
 				locale: U(p).locale,
@@ -4400,17 +4437,17 @@ var Qa = { class: "book-card" }, $a = ["disabled"], eo = ["disabled", "aria-labe
 				"aria-live": "polite",
 				class: Te({ error: U(p).noticeError }),
 				hidden: !U(p).notice
-			}, I(U(p).notice), 11, ul),
+			}, I(U(p).notice), 11, fl),
 			Q("div", {
 				id: "busy",
 				hidden: !U(p).busy,
 				role: "status"
-			}, [h[21] ||= Q("span", { class: "spinner" }, null, -1), Q("span", fl, I(U(m)(U(p).busyKey)), 1)], 8, dl)
+			}, [h[21] ||= Q("span", { class: "spinner" }, null, -1), Q("span", ml, I(U(m)(U(p).busyKey)), 1)], 8, pl)
 		], 64));
 	}
 };
 // src/ui.js
-function ml() {
-	return Ja(pl).mount("#app");
+function gl() {
+	return Ja(hl).mount("#app");
 }
-export { ml as mountLlibres };
+export { gl as mountLlibres };

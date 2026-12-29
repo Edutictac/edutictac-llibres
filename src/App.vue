@@ -181,6 +181,7 @@ onUnmounted(core.dispose);
       :locale="state.locale"
       :action="core.action"
       :open-book="core.openStored"
+      :download-original="core.downloadOriginal"
     />
     <footer class="ett-footer">
       <p class="ett-footer__id">

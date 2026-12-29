@@ -8,11 +8,14 @@ const props = defineProps({
   locale: String,
   action: Function,
   openBook: Function,
+  downloadOriginal: Function,
 });
 const t = (key) => messages[props.locale][key] || key;
 // Keep stored project objects and their binary .elpx payloads out of deep
 // reactivity: IndexedDB must receive cloneable data, never Vue proxies.
 const books = shallowRef([]);
+// Books refused by the import checks since the page was loaded.
+const blocked = ref(new Set());
 const busy = ref(false),
   list = ref(null);
 let serial = 0;
@@ -37,7 +40,15 @@ function task(fn, message = "working") {
   }, message);
 }
 function open(book) {
-  return task(() => props.openBook(book), "loading");
+  return task(async () => {
+    try {
+      await props.openBook(book);
+      blocked.value.delete(book.id);
+    } catch (error) {
+      if (error.message === "bookBlocked") blocked.value.add(book.id);
+      throw error;
+    }
+  }, "loading");
 }
 function remove(book) {
   return task(async () => {
@@ -72,6 +83,8 @@ defineExpose({ refresh });
         :book="book"
         :locale="locale"
         :busy="busy"
+        :blocked="blocked.has(book.id)"
+        @download="downloadOriginal"
         @open="open"
         @remove="remove"
       />
